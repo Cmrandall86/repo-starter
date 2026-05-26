@@ -1,121 +1,173 @@
-import { useState } from 'react'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import heroImg from './assets/hero.png'
+import { useMemo, useState } from 'react'
+import { runbook } from './runbook'
+import { StepSection } from './components/StepSection'
+import { ProgressSummary } from './components/ProgressSummary'
+import { ResetControls } from './components/ResetControls'
+import { SetupCompleteScreen } from './components/SetupCompleteScreen'
+import { SetupGuideEntry } from './components/SetupGuideEntry'
+import { VersionMismatchBanner } from './components/VersionMismatchBanner'
+import { WizardControls } from './components/WizardControls'
+import { WizardProgress } from './components/WizardProgress'
+import { getRunbookProgress } from './hooks/checklistState'
+import { useChecklistState } from './hooks/useChecklistState'
 import './App.css'
 
 function App() {
-  const [count, setCount] = useState(0)
+  const {
+    state,
+    currentStep,
+    currentStepIndex,
+    stepCount,
+    runbookComplete,
+    showVersionMismatch,
+    setSetup,
+    goToStep,
+    goToPreviousStep,
+    completeCurrentSection,
+    openSetupGuide,
+    archiveSetupGuide,
+    toggleSubstep,
+    resetProgress,
+    resetAll,
+    keepMatchingProgress,
+    resetProgressForVersionMismatch,
+    isSubstepComplete,
+    isStepComplete,
+  } = useChecklistState()
+
+  const [showCompletionScreen, setShowCompletionScreen] = useState(false)
+
+  const progress = useMemo(
+    () => getRunbookProgress(state, runbook.steps),
+    [state],
+  )
+
+  const isCurrentStepComplete = currentStep
+    ? isStepComplete(currentStep)
+    : false
+
+  const guideArchived = runbookComplete && state.ui.guideArchived
+  const showWizard = !runbookComplete || !guideArchived
+
+  function handleCompleteSection() {
+    const finishingSetup =
+      currentStepIndex === stepCount - 1 && isCurrentStepComplete
+
+    completeCurrentSection()
+
+    if (finishingSetup) {
+      setShowCompletionScreen(true)
+    }
+  }
+
+  function handleDismissCompletion() {
+    setShowCompletionScreen(false)
+  }
+
+  function handleOpenGuideFromCompletion() {
+    setShowCompletionScreen(false)
+    openSetupGuide()
+  }
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.tsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
+    <div className="app">
+      <header className="app-header">
+        <p className="app-header__eyebrow">Startup Checklist</p>
+        <h1>New React project setup</h1>
+        <p className="app-header__lede">
+          Work through one section at a time to create a React app, connect
+          GitHub, install baseline tooling, and reach your domain grill-me
+          session.
+        </p>
+      </header>
 
-      <div className="ticks"></div>
+      <ProgressSummary progress={progress} />
 
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
+      {showVersionMismatch ? (
+        <VersionMismatchBanner
+          storedVersion={state.runbookVersion}
+          onKeepMatching={keepMatchingProgress}
+          onResetProgress={resetProgressForVersionMismatch}
+        />
+      ) : null}
 
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
+      {showCompletionScreen && state.completedAt ? (
+        <SetupCompleteScreen
+          repoName={state.setup.repoName}
+          completedAt={state.completedAt}
+          onDismiss={handleDismissCompletion}
+          onOpenGuide={handleOpenGuideFromCompletion}
+        />
+      ) : null}
+
+      {guideArchived && !showCompletionScreen ? (
+        <SetupGuideEntry onOpen={openSetupGuide} />
+      ) : null}
+
+      {showWizard && !showCompletionScreen ? (
+        <>
+          {runbookComplete ? (
+            <div className="setup-guide-toolbar">
+              <p className="setup-guide-toolbar__hint">
+                Reviewing the completed setup runbook.
+              </p>
+              <button
+                type="button"
+                className="setup-guide-toolbar__button"
+                onClick={archiveSetupGuide}
+              >
+                Close setup guide
+              </button>
+            </div>
+          ) : null}
+
+          <WizardProgress
+            steps={runbook.steps}
+            currentStepIndex={currentStepIndex}
+            isStepComplete={isStepComplete}
+            onStepSelect={goToStep}
+          />
+
+          <main className="wizard-stage">
+            {currentStep && !runbookComplete ? (
+              <WizardControls
+                currentStepIndex={currentStepIndex}
+                totalSteps={stepCount}
+                isCurrentStepComplete={isCurrentStepComplete}
+                onPrevious={goToPreviousStep}
+                onNext={() => goToStep(currentStepIndex + 1)}
+                onCompleteSection={handleCompleteSection}
+              >
+                <StepSection
+                  step={currentStep}
+                  setup={state.setup}
+                  showSetup={currentStepIndex === 0}
+                  onSetupChange={setSetup}
+                  isComplete={isStepComplete(currentStep)}
+                  isSubstepComplete={isSubstepComplete}
+                  onToggleSubstep={toggleSubstep}
+                />
+              </WizardControls>
+            ) : currentStep ? (
+              <StepSection
+                step={currentStep}
+                setup={state.setup}
+                showSetup={currentStepIndex === 0}
+                onSetupChange={setSetup}
+                isComplete={isStepComplete(currentStep)}
+                isSubstepComplete={isSubstepComplete}
+                onToggleSubstep={toggleSubstep}
+              />
+            ) : null}
+          </main>
+        </>
+      ) : null}
+
+      <ResetControls
+        onResetProgress={resetProgress}
+        onResetAll={resetAll}
+      />
+    </div>
   )
 }
 
